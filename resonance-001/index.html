@@ -232,12 +232,21 @@ sp.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){step(1);e.preventDefa
 let AC=null,bellBuf=null,cur=null,curId=null,vox=null;const fades=[];
 const rate={Soha:.75,Mira:.89,Nancy:1,Akash:1.19,Daniela:1.33,Samar:1.5};
 function b64buf(u){const s=atob(u.split(',')[1]),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a.buffer}
+/* phones: the ringer switch silences Web Audio unless the page is marked as playback, so a silent looping element holds the session open */
+let keepEl=null;
+function keepAwake(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  if(!keepEl){const n=8000,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,x)=>{for(let i=0;i<x.length;i++)b[o+i]=x.charCodeAt(i)};w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);
+    keepEl=document.createElement('audio');keepEl.src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));keepEl.loop=true;keepEl.setAttribute('playsinline','');keepEl.preload='auto'}
+  if(keepEl.paused)keepEl.play().catch(()=>{})}
+function unlock(){initAudio();if(!AC)return;keepAwake();if(AC.state!=='running')AC.resume().catch(()=>{});if(!unlock.done){try{const s=AC.createBufferSource();s.buffer=AC.createBuffer(1,1,22050);s.connect(AC.destination);s.start(0);unlock.done=true}catch(e){}}}
+['pointerdown','touchend','keydown'].forEach(ev=>window.addEventListener(ev,unlock,{capture:true,passive:true}));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AC&&AC.state!=='running')AC.resume().catch(()=>{})});
 function initAudio(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();fetch(BELL).then(r=>r.arrayBuffer()).then(a=>AC.decodeAudioData(a,x=>{bellBuf=x},()=>{})).catch(()=>{})}catch(e){AC=null}}
 function bell(name){if(!AC||!bellBuf||!soundOn||audio)return;const s=AC.createBufferSource(),g=AC.createGain();s.buffer=bellBuf;s.playbackRate.value=rate[name]||1;g.gain.value=.3;s.connect(g);g.connect(AC.destination);s.start()}
 /* every sound runs through one Web Audio context, unlocked by the first tap, so sounds started later by the replay are never blocked */
 const bufs={};
 function getBuf(src){return bufs[src]||(bufs[src]=fetch(src).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(a=>new Promise((res,rej)=>AC.decodeAudioData(a,res,rej))))}
-function voice(src,max){if(!AC)return null;if(AC.state==='suspended')AC.resume();const g=AC.createGain();g.gain.value=0;g.connect(AC.destination);
+function voice(src,max){if(!AC)return null;if(AC.state!=='running')AC.resume().catch(()=>{});const g=AC.createGain();g.gain.value=0;g.connect(AC.destination);
   const o={g,max,ended:false,dead:false,node:null,dur:0,t0:0,get volume(){return g.gain.value},set volume(v){g.gain.value=v},get paused(){return !this.node||this.ended},pause(){this.dead=true;try{this.node&&this.node.stop()}catch(e){}g.disconnect()}};
   getBuf(src).then(b=>{if(o.dead)return;const n=AC.createBufferSource();n.buffer=b;n.connect(g);n.onended=()=>{o.ended=true};n.start();o.node=n;o.dur=b.duration;o.t0=AC.currentTime}).catch(()=>{o.ended=true});return o}
 function setBed(id){if(id===curId)return;if(cur)fades.push(cur);cur=null;curId=id;if(vox){fades.push(vox);vox=null}
