@@ -404,15 +404,15 @@ function initThree(){
     const v=p.clone().project(cam);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05){el.hidden=true;return}
     el.hidden=false;el.className='lab '+cls;if(el._h!==html){el.innerHTML=html;el._h=html}el.style.setProperty('--c',c||'');el.style.left=((v.x+1)/2*stage.clientWidth)+'px';el.style.top=((1-v.y)/2*stage.clientHeight)+'px'}
   /* the call and response: from 0:32 of her own mix the two cities are called in turn, so the whole field answers. The louder call is read as Brooklyn, the softer answer as Beirut. */
-  const WHIP=[[32.4,'B'],[36,'L'],[40.7,'B'],[45,'L'],[49.4,'B'],[53.3,'L'],[58.1,'B'],[61,'L']],WEND=66.6,LN=84;
+  const WHIP=[[32.4,'B'],[36,'L'],[40.7,'B'],[45,'L'],[49.4,'B'],[53.3,'L'],[58.1,'B'],[61,'L'],[61.79,'B'],[62.4,'B'],[63,'B'],[63.61,'B'],[64.23,'B'],[64.85,'B'],[65.47,'B']],WEND=66.6,LN=84;
   const lashA=new Float32Array(LN*3),lashC=new Float32Array(LN*3),lashG=new THREE.BufferGeometry();lashG.setAttribute('position',new THREE.BufferAttribute(lashA,3));lashG.setAttribute('color',new THREE.BufferAttribute(lashC,3));
   const lash=new THREE.Points(lashG,new THREE.PointsMaterial({map:glowTex,vertexColors:true,size:13,sizeAttenuation:false,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));lash.frustumCulled=false;lash.visible=false;scene.add(lash);
-  let whipOn=false,whipK=-1,whipSide=null,lashT=9,lashDir=1,lashBow=1;const lashCol=new THREE.Color();
+  let whipOn=false,whipK=-1,whipSide=null,lashT=9,lashDir=1,lashBow=1,whipKick=0;const lashCol=new THREE.Color();
   function whipClock(){if(audio)return t-1950;if(curId==='hhz'&&cur&&cur.node&&!cur.ended&&AC)return AC.currentTime-cur.t0;return -1}
   function whip(dtf){const c=whipClock();let k=-1;if(c>=WHIP[0][0]&&c<WEND)for(let j=0;j<WHIP.length;j++)if(c>=WHIP[j][0])k=j;const on=k>=0;
     if(on!==whipOn){whipOn=on;if(on){if(ctl)ctl.autoRotate=false}else{whipK=-1;whipSide=null;if(three){sel>=0?(playing?three.follow(sel):three.focus(sel)):three.whole()}}}
-    if(on&&k!==whipK){whipK=k;whipSide=WHIP[k][1];lashT=0;lashDir=whipSide==='L'?1:-1;lashBow=k%2?-1:1;lashCol.copy(C(whipSide==='B'?'--bk':'--bey'))}
-    if(on&&!reduce){const sx=whipSide==='B'?-1:1;want.set(sx*18,tgt.y,0);wantCam.set(home.x+sx*34,home.y+12,home.z*1.08);flying=Math.max(flying,20)}
+    if(on&&k!==whipK){whipK=k;whipSide=WHIP[k][1];lashT=0;whipKick=1;lashDir=whipSide==='L'?1:-1;lashBow=k%2?-1:1;lashCol.copy(C(whipSide==='B'?'--bk':'--bey'))}
+    whipKick*=Math.exp(-dtf*5);if(on&&!reduce){const sx=whipSide==='B'?-1:1;want.set(sx*(18+8*whipKick),tgt.y,0);wantCam.set(home.x+sx*(34+14*whipKick),home.y+12,home.z*(1.08-.05*whipKick));flying=Math.max(flying,20)}
     if(lashT<1.4&&!reduce){lashT+=dtf;const head=Math.min(1,lashT/.4),tail=Math.max(0,(lashT-.3)/1);
       for(let j=0;j<LN;j++){const u=j/(LN-1),a=Math.sin(u*Math.PI);lashA[j*3]=lashDir*POLE*(2*u-1);lashA[j*3+1]=4+a*62;lashA[j*3+2]=a*26*lashBow;
         const br=u<=head&&u>=tail?Math.max(.12,1-(head-u)*1.5):0;lashC[j*3]=lashCol.r*br;lashC[j*3+1]=lashCol.g*br;lashC[j*3+2]=lashCol.b*br}
@@ -421,8 +421,8 @@ function initThree(){
   function frame(now){
     const dtf=Math.min(.25,(now-lastF)/1000||.016);lastF=now;const grow=reduce?1:1-Math.exp(-dtf*7),growK=reduce?1:1-Math.exp(-dtf*12);
     {const cs=playing?D.segs[segAt(t)]:null,ev=D.env[Math.floor(t/2)]||0;let tb=.5+.5*Math.sin(now/5200),tl=.5-.5*Math.sin(now/5200);if(cs){tb=cs.side==='B'?.35+ev:.08;tl=cs.side==='L'?.35+ev:.08}
-     whip(dtf);if(whipOn){tb=whipSide==='B'?1.1+.5*Lsm:.02;tl=whipSide==='L'?1.1+.5*Lsm:.02}
-     const q=1-Math.exp(-dtf*(whipOn?8:2.2));flowB+=(tb-flowB)*q;flowL+=(tl-flowL)*q;poles[0].material.opacity=.16+.34*flowB;poles[1].material.opacity=.16+.34*flowL;poles[0].scale.setScalar(130+50*flowB);poles[1].scale.setScalar(130+50*flowL)}
+     whip(dtf);if(whipOn){tb=whipSide==='B'?.85+.5*Lsm+.8*whipKick:.02;tl=whipSide==='L'?.85+.5*Lsm+.8*whipKick:.02}
+     const q=1-Math.exp(-dtf*(whipOn?14:2.2));flowB+=(tb-flowB)*q;flowL+=(tl-flowL)*q;poles[0].material.opacity=.16+.34*flowB;poles[1].material.opacity=.16+.34*flowL;poles[0].scale.setScalar(130+50*flowB);poles[1].scale.setScalar(130+50*flowL)}
     air(now,dtf);
     let born=0;if(FACE_VIDEO&&!live&&vid.readyState>=2&&!vid.paused){live=true;anc.material.uniforms.map.value=vt}anc.quaternion.copy(cam.quaternion);if(!reduce)anc.position.x=Math.sin(now/4200)*1.4;
     lobes.forEach((m,i)=>{const s=D.segs[i],on=s.s<=t?1:0;born+=on;
